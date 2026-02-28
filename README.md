@@ -23,3 +23,10 @@ You don't need any complex setup. Since these are pure HTML/JS games, you can:
 
 ## 📄 License
 Feel free to download, study, and modify the code. I hope this helps anyone else on their journey to learning web development!
+
+## 📝 Update Logs
+### [2026-02-28]
+- Updated `index.html` layout:
+    - Removed the "More Games" section footer.
+    - Integrated links for "Gorilla Adventure" and "Lompat Balok" directly into the floating navbar.
+    - Modernized the footer to be a floating, glassmorphism-style bar at the bottom center of the hero section.
