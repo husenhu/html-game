@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Snake Game - Level & Rintangan</title>
+  <style>
+    body {
+      margin: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      background: #111;
+      color: #eee;
+      font-family: sans-serif;
+      overflow: hidden;
+    }
+
+    .wrap {
+      display: grid;
+      grid-template-columns: 1fr 250px;
+      gap: 20px;
+      max-width: 95vw;
+    }
+
+    canvas {
+      background: #000;
+      border: 4px solid #333;
+      box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+      border-radius: 8px;
+    }
+
+    .panel {
+      background: #222;
+      padding: 20px;
+      border-radius: 12px;
+      border: 1px solid #444;
+    }
+
+    .hud {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .badge {
+      background: #333;
+      padding: 10px;
+      border-radius: 8px;
+      display: flex;
+      justify-content: space-between;
+      border: 1px solid #444;
+    }
+
+    .badge span:first-child {
+      color: #888;
+      font-size: 0.9em;
+    }
+
+    .badge span:last-child {
+      font-weight: bold;
+      color: #34d399;
+    }
+
+    button {
+      width: 100%;
+      margin-bottom: 10px;
+      padding: 12px;
+      border: none;
+      border-radius: 8px;
+      background: #444;
+      color: #eee;
+      cursor: pointer;
+      font-weight: bold;
+      transition: 0.2s;
+    }
+
+    button:hover {
+      background: #666;
+    }
+
+    .btn-primary {
+      background: #10b981;
+    }
+
+    .btn-primary:hover {
+      background: #059669;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.85);
+      color: #fff;
+      text-align: center;
+      border-radius: 8px;
+      z-index: 10;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    @media (max-width: 850px) {
+      .wrap {
+        grid-template-columns: 1fr;
+      }
+
+      .panel {
+        order: -1;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <div style="position:relative">
+      <canvas id="game" width="600" height="600"></canvas>
+      <div id="overlay" class="overlay hidden">
+        <div>
+          <h2 id="ov-title" style="font-size: 2.5em; margin-bottom: 10px;">Game Over</h2>
+          <p id="ov-desc" style="margin-bottom: 20px; color: #ccc;">Tekan Restart untuk bermain lagi.</p>
+          <button id="btn-restart" class="btn-primary">Restart Game</button>
+          <button id="btn-continue" class="hidden">Lanjut Level</button>
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <h3 style="margin-top:0; color: #10b981;">Snake Challenge</h3>
+      <div class="hud">
+        <div class="badge"><span>Level</span><span id="level">1</span></div>
+        <div class="badge"><span>Skor</span><span id="score">0</span></div>
+        <div class="badge"><span>Target</span><span id="target">5</span></div>
+        <div class="badge"><span>Kecepatan</span><span id="speed">7</span></div>
+      </div>
+      <button id="btn-start" class="btn-primary">Start</button>
+      <button id="btn-pause">Pause (Space)</button>
+      <button id="btn-restart-side">Reset Game</button>
+      <div style="margin-top: 20px; font-size: 0.8em; color: #666;">
+        <p>Gunakan Panah atau WASD untuk bergerak.</p>
+        <p>Hati-hati menabrak tembok!</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * Konfigurasi Level
+     */
+    const LEVELS = [
+      { speed: 8, target: 5, walls: [] },
+      { speed: 10, target: 8, walls: [{ x: 10, y: 15, w: 10, h: 2 }] },
+      { speed: 12, target: 10, walls: [{ x: 5, y: 5, w: 1, h: 20 }, { x: 24, y: 5, w: 1, h: 20 }] },
+      { speed: 14, target: 12, walls: [{ x: 7, y: 7, w: 5, h: 5 }, { x: 18, y: 7, w: 5, h: 5 }, { x: 7, y: 18, w: 5, h: 5 }, { x: 18, y: 18, w: 5, h: 5 }] },
+      { speed: 16, target: 15, walls: [{ x: 0, y: 10, w: 12, h: 1 }, { x: 18, y: 10, w: 12, h: 1 }, { x: 10, y: 0, w: 1, h: 12 }, { x: 20, y: 18, w: 1, h: 12 }, { x: 15, y: 15, w: 4, h: 4 }] }
+    ];
+
+    const GRID = 30, CELL = 600 / GRID;
+    const canvas = document.getElementById("game"), ctx = canvas.getContext("2d");
+    const overlay = document.getElementById("overlay"), ovTitle = document.getElementById("ov-title"), ovDesc = document.getElementById("ov-desc");
+    const btnStart = document.getElementById("btn-start"), btnPause = document.getElementById("btn-pause"), btnRestart = document.getElementById("btn-restart"), btnRestartSide = document.getElementById("btn-restart-side"), btnContinue = document.getElementById("btn-continue");
+    const elLevel = document.getElementById("level"), elScore = document.getElementById("score"), elTarget = document.getElementById("target"), elSpeed = document.getElementById("speed");
+
+    let snake, dir, food, score, levelIndex, eaten, running, tickMs, lastTick, walls = [];
+    let isGameOver = false;
+
+    function prepareWalls() {
+      walls = [];
+      const levelWalls = LEVELS[levelIndex].walls;
+      levelWalls.forEach(rect => {
+        for (let i = 0; i < rect.w; i++) {
+          for (let j = 0; j < rect.h; j++) {
+            walls.push({ x: rect.x + i, y: rect.y + j });
+          }
+        }
+      });
+    }
+
+    function hideOverlay() { overlay.classList.add("hidden"); }
+    function showOverlay(title, desc, cont = false) {
+      ovTitle.textContent = title; ovDesc.textContent = desc;
+      overlay.classList.remove("hidden");
+      btnContinue.classList.toggle("hidden", !cont);
+    }
+
+    function reset(level = 0) {
+      hideOverlay();
+      levelIndex = level;
+      isGameOver = false;
+      prepareWalls();
+
+      const start = { x: 2, y: Math.floor(GRID / 2) };
+      snake = [start, { x: start.x - 1, y: start.y }, { x: start.x - 2, y: start.y }];
+      dir = { x: 1, y: 0 };
+      if (level === 0) score = 0;
+      eaten = 0;
+      running = false;
+      tickMs = 1000 / LEVELS[levelIndex].speed;
+      lastTick = 0;
+
+      spawnFood();
+      updateHUD();
+      draw();
+    }
+
+    function updateHUD() {
+      elLevel.textContent = levelIndex + 1;
+      elScore.textContent = score;
+      elTarget.textContent = Math.max(0, LEVELS[levelIndex].target - eaten);
+      elSpeed.textContent = LEVELS[levelIndex].speed;
+    }
+
+    function spawnFood() {
+      let x, y, valid = false;
+      while (!valid) {
+        x = Math.floor(Math.random() * GRID);
+        y = Math.floor(Math.random() * GRID);
+        const inSnake = snake.some(s => s.x === x && s.y === y);
+        const inWall = walls.some(w => w.x === x && w.y === y);
+        if (!inSnake && !inWall) valid = true;
+      }
+      food = { x, y };
+    }
+
+    function step() {
+      const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+
+      if (head.x < 0 || head.y < 0 || head.x >= GRID || head.y >= GRID) return gameOver("Kamu menabrak batas!");
+      if (walls.some(w => w.x === head.x && w.y === head.y)) return gameOver("Kamu menabrak rintangan!");
+      if (snake.some(s => s.x === head.x && s.y === head.y)) return gameOver("Kamu menabrak ekormu sendiri!");
+
+      snake.unshift(head);
+
+      if (head.x === food.x && head.y === food.y) {
+        score += 10;
+        eaten++;
+        spawnFood();
+        if (eaten >= LEVELS[levelIndex].target) {
+          if (levelIndex < LEVELS.length - 1) {
+            running = false;
+            showOverlay("Level Selesai!", "Siap untuk Level " + (levelIndex + 2) + "?", true);
+          } else {
+            running = false;
+            isGameOver = true;
+            showOverlay("Selamat!", "Kamu telah menamatkan semua level! Skor Akhir: " + score);
+          }
+        }
+      } else {
+        snake.pop();
+      }
+      updateHUD();
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, 600, 600);
+      ctx.fillStyle = "#555";
+      walls.forEach(w => {
+        ctx.fillRect(w.x * CELL, w.y * CELL, CELL, CELL);
+        ctx.strokeStyle = "#333";
+        ctx.strokeRect(w.x * CELL, w.y * CELL, CELL, CELL);
+      });
+      ctx.fillStyle = "#fbbf24";
+      ctx.beginPath();
+      ctx.arc(food.x * CELL + CELL / 2, food.y * CELL + CELL / 2, CELL / 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      snake.forEach((s, i) => {
+        ctx.fillStyle = i === 0 ? "#34d399" : "#10b981";
+        ctx.fillRect(s.x * CELL + 1, s.y * CELL + 1, CELL - 2, CELL - 2);
+      });
+    }
+
+    function loop(ts) {
+      if (!running) return;
+      if (!lastTick) lastTick = ts;
+      if (ts - lastTick >= tickMs) {
+        step(); draw(); lastTick = ts;
+      }
+      requestAnimationFrame(loop);
+    }
+
+    function gameOver(reason) {
+      running = false;
+      isGameOver = true;
+      showOverlay("Game Over", reason + " Skor: " + score);
+    }
+
+    function start() {
+      if (running || isGameOver) return;
+      running = true;
+      hideOverlay();
+      requestAnimationFrame(loop);
+    }
+
+    function togglePause() {
+      if (isGameOver) return;
+      running = !running;
+      if (running) {
+        hideOverlay();
+        requestAnimationFrame(loop);
+      } else {
+        showOverlay("Pause", "Tekan spasi atau arah untuk lanjut", true);
+      }
+    }
+
+    function nextLevel() {
+      levelIndex++;
+      reset(levelIndex);
+      // PERUBAHAN: Menampilkan overlay dengan tombol 'Lanjut Level' agar user bisa mulai level baru.
+      showOverlay("Level " + (levelIndex + 1), "Gunakan tombol arah/WASD atau klik tombol di bawah untuk mulai.", true);
+    }
+
+    const KEYMAP = {
+      ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 }, ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 },
+      w: { x: 0, y: -1 }, s: { x: 0, y: 1 }, a: { x: -1, y: 0 }, d: { x: 1, y: 0 }
+    };
+
+    window.addEventListener("keydown", e => {
+      if (e.key === " ") {
+        togglePause();
+        return;
+      }
+
+      const nd = KEYMAP[e.key];
+      if (nd) {
+        if (isGameOver) return;
+
+        if (nd.x === -dir.x && nd.y === -dir.y) return;
+        dir = nd;
+
+        if (!running) {
+          start();
+        }
+      }
+    });
+
+    btnStart.onclick = start;
+    btnPause.onclick = togglePause;
+    btnRestart.onclick = () => { reset(0); start(); };
+    btnRestartSide.onclick = () => { reset(0); start(); };
+    btnContinue.onclick = () => {
+      if (ovTitle.textContent === "Level Selesai!") {
+        nextLevel();
+      } else if (ovTitle.textContent.startsWith("Level ")) {
+        start();
+      } else {
+        togglePause();
+      }
+    };
+
+    reset(0);
+  </script>
+</body>
+
+</html>

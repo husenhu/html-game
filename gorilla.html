@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gorilla Boomerang</title>
+    <style>
+        :root {
+            --bg-color: #000033;
+            --panel-bg: rgba(255, 255, 255, 0.1);
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background-color: var(--bg-color);
+            color: white;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            height: 100vh;
+        }
+        #game-container {
+            position: relative;
+            box-shadow: 0 0 50px rgba(0,0,0,0.5);
+        }
+        canvas {
+            background: linear-gradient(to bottom, #000033 0%, #000066 100%);
+            display: block;
+            border: 2px solid #444;
+            touch-action: none;
+        }
+        #ui-panel {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--panel-bg);
+            padding: 10px 20px;
+            border-radius: 8px;
+            backdrop-filter: blur(5px);
+            display: flex;
+            gap: 20px;
+            pointer-events: auto;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        input {
+            width: 80px;
+            background: #222;
+            color: #0f0;
+            border: 1px solid #555;
+            padding: 5px;
+            text-align: center;
+            border-radius: 4px;
+        }
+        label {
+            font-size: 12px;
+            margin-bottom: 4px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        button {
+            padding: 10px 20px;
+            background: #28a745;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.2s;
+        }
+        button:hover {
+            background: #218838;
+        }
+        button:disabled {
+            background: #666;
+            cursor: not-allowed;
+        }
+        #message-box {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.85);
+            padding: 30px;
+            text-align: center;
+            border-radius: 15px;
+            display: none;
+            border: 2px solid #0f0;
+            z-index: 100;
+        }
+        .level-indicator {
+            position: absolute;
+            top: 15px;
+            right: 20px;
+            font-weight: bold;
+            color: #ff0;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <canvas id="gameCanvas"></canvas>
+        
+        <div id="ui-panel">
+            <div class="control-group">
+                <label>Sudut (0-90)</label>
+                <input type="number" id="angleInput" value="45" min="0" max="90">
+            </div>
+            <div class="control-group">
+                <label>Kecepatan</label>
+                <input type="number" id="powerInput" value="50" min="10" max="100">
+            </div>
+            <button id="throwBtn">LEMPAR!</button>
+        </div>
+
+        <div class="level-indicator" id="levelDisplay">LEVEL: 1</div>
+
+        <div id="message-box">
+            <h2 id="msgTitle">Pemain Menang!</h2>
+            <p id="msgText">Siap untuk level berikutnya?</p>
+            <button onclick="nextLevel()">Lanjut</button>
+        </div>
+    </div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const throwBtn = document.getElementById('throwBtn');
+    const angleInput = document.getElementById('angleInput');
+    const powerInput = document.getElementById('powerInput');
+    const messageBox = document.getElementById('message-box');
+    const levelDisplay = document.getElementById('levelDisplay');
+
+    // Game Constants
+    const GRAVITY = 0.15;
+    const GORILLA_WIDTH = 40;
+    const GORILLA_HEIGHT = 40;
+
+    // Game State
+    let gameActive = true;
+    let currentLevel = 1;
+    let turn = 'player'; // 'player' or 'pc'
+    let buildings = [];
+    let playerPos = { x: 0, y: 0 };
+    let pcPos = { x: 0, y: 0 };
+    let boomerang = null;
+    let explosions = [];
+
+    function initGame() {
+        canvas.width = 1000;
+        canvas.height = 600;
+        generateBuildings();
+        placeGorillas();
+        gameActive = true;
+        turn = 'player';
+        messageBox.style.display = 'none';
+        levelDisplay.innerText = `LEVEL: ${currentLevel}`;
+        updateUI();
+        requestAnimationFrame(gameLoop);
+    }
+
+    function generateBuildings() {
+        buildings = [];
+        let x = 0;
+        const totalWidth = canvas.width;
+        
+        while (x < totalWidth) {
+            let w = 60 + Math.random() * 60;
+            let h = 100 + Math.random() * 250;
+            if (x + w > totalWidth) w = totalWidth - x;
+            
+            buildings.push({
+                x: x,
+                y: canvas.height - h,
+                w: w,
+                h: h,
+                color: `hsl(200, 10%, ${20 + Math.random() * 20}%)`
+            });
+            x += w;
+        }
+    }
+
+    function placeGorillas() {
+        // Player on one of the first 3 buildings
+        let pB = buildings[Math.floor(Math.random() * 2)];
+        playerPos = {
+            x: pB.x + pB.w / 2,
+            y: pB.y - GORILLA_HEIGHT / 2
+        };
+
+        // PC on one of the last 3 buildings
+        let pcB = buildings[buildings.length - 1 - Math.floor(Math.random() * 2)];
+        pcPos = {
+            x: pcB.x + pcB.w / 2,
+            y: pcB.y - GORILLA_HEIGHT / 2
+        };
+    }
+
+    function drawGorilla(pos, color, isPlayer) {
+        ctx.fillStyle = color;
+        // Body
+        ctx.fillRect(pos.x - GORILLA_WIDTH/2, pos.y - GORILLA_HEIGHT/2, GORILLA_WIDTH, GORILLA_HEIGHT);
+        // Head
+        ctx.fillRect(pos.x - 10, pos.y - GORILLA_HEIGHT/2 - 15, 20, 15);
+        // Eyes
+        ctx.fillStyle = "white";
+        ctx.fillRect(isPlayer ? pos.x + 2 : pos.x - 8, pos.y - GORILLA_HEIGHT/2 - 10, 4, 4);
+    }
+
+    function drawBuildings() {
+        buildings.forEach(b => {
+            ctx.fillStyle = b.color;
+            ctx.fillRect(b.x, b.y, b.w, b.h);
+            
+            // Draw Windows
+            ctx.fillStyle = "rgba(255, 255, 0, 0.3)";
+            for(let wx = b.x + 10; wx < b.x + b.w - 10; wx += 20) {
+                for(let wy = b.y + 10; wy < canvas.height - 10; wy += 30) {
+                    ctx.fillRect(wx, wy, 8, 12);
+                }
+            }
+        });
+    }
+
+    function drawExplosions() {
+        ctx.save();
+        ctx.globalCompositeOperation = 'destination-out';
+        explosions.forEach(exp => {
+            ctx.beginPath();
+            ctx.arc(exp.x, exp.y, exp.r, 0, Math.PI * 2);
+            ctx.fill();
+        });
+        ctx.restore();
+    }
+
+    function fireBoomerang(angle, power) {
+        if (boomerang) return;
+
+        const rad = (turn === 'player' ? -angle : (180 + parseInt(angle))) * Math.PI / 180;
+        const startX = turn === 'player' ? playerPos.x : pcPos.x;
+        const startY = turn === 'player' ? playerPos.y - 20 : pcPos.y - 20;
+
+        boomerang = {
+            x: startX,
+            y: startY,
+            vx: Math.cos(rad) * (power / 5),
+            vy: Math.sin(rad) * (power / 5),
+            rotation: 0
+        };
+
+        throwBtn.disabled = true;
+    }
+
+    function pcTurn() {
+        if (!gameActive) return;
+
+        // AI Logic based on currentLevel
+        // Goal: hit playerPos.x, playerPos.y
+        const dist = pcPos.x - playerPos.x;
+        const targetHeight = pcPos.y - playerPos.y;
+        
+        // Base estimation for angle and power
+        let idealAngle = 45;
+        let idealPower = Math.sqrt(Math.abs(dist) * 2.5); 
+
+        // Accuracy levels (1 to 5)
+        // Level 5 accuracy is 80%
+        let accuracyRange = (6 - currentLevel) * 15; // Decreases as level increases
+        
+        let randomAngle = idealAngle + (Math.random() - 0.5) * accuracyRange;
+        let randomPower = idealPower + (Math.random() - 0.5) * (accuracyRange / 2);
+
+        setTimeout(() => {
+            fireBoomerang(randomAngle, randomPower);
+        }, 1000);
+    }
+
+    function checkCollision() {
+        if (!boomerang) return;
+
+        // Check Hit Gorilla
+        const target = turn === 'player' ? pcPos : playerPos;
+        const dist = Math.hypot(boomerang.x - target.x, boomerang.y - target.y);
+        
+        if (dist < 25) {
+            endLevel(turn === 'player' ? 'MENANG' : 'KALAH');
+            return;
+        }
+
+        // Check Hit Buildings (Pixel detection simplified)
+        if (boomerang.y > 0) {
+            const hitBuilding = buildings.find(b => 
+                boomerang.x > b.x && 
+                boomerang.x < b.x + b.w && 
+                boomerang.y > b.y
+            );
+
+            if (hitBuilding) {
+                // Check if it's hitting an existing hole (transparency)
+                // In this simplified version, we just check building bounds
+                explosions.push({ x: boomerang.x, y: boomerang.y, r: 25 });
+                destroyBoomerang();
+                return;
+            }
+        }
+
+        // Out of bounds
+        if (boomerang.x < 0 || boomerang.x > canvas.width || boomerang.y > canvas.height) {
+            destroyBoomerang();
+        }
+    }
+
+    function destroyBoomerang() {
+        boomerang = null;
+        turn = turn === 'player' ? 'pc' : 'player';
+        updateUI();
+        if (turn === 'pc') pcTurn();
+    }
+
+    function endLevel(result) {
+        gameActive = false;
+        boomerang = null;
+        messageBox.style.display = 'block';
+        
+        if (result === 'MENANG') {
+            document.getElementById('msgTitle').innerText = "KAMU MENANG!";
+            document.getElementById('msgTitle').style.color = "#0f0";
+            if (currentLevel < 5) {
+                document.getElementById('msgText').innerText = `Lanjut ke Level ${currentLevel + 1}?`;
+            } else {
+                document.getElementById('msgText').innerText = "Selamat! Kamu menamatkan semua level!";
+                document.querySelector('#message-box button').innerText = "Main Lagi";
+            }
+        } else {
+            document.getElementById('msgTitle').innerText = "KAMU KALAH!";
+            document.getElementById('msgTitle').style.color = "#f00";
+            document.getElementById('msgText').innerText = "Jangan menyerah, coba lagi level ini.";
+            document.querySelector('#message-box button').innerText = "Ulangi";
+        }
+    }
+
+    function nextLevel() {
+        if (document.getElementById('msgTitle').innerText === "KAMU MENANG!") {
+            if (currentLevel < 5) currentLevel++;
+            else currentLevel = 1;
+        }
+        explosions = [];
+        initGame();
+    }
+
+    function updateUI() {
+        throwBtn.disabled = (turn !== 'player');
+        throwBtn.innerText = turn === 'player' ? "LEMPAR!" : "GILIRAN PC...";
+    }
+
+    function gameLoop() {
+        if (!gameActive) return;
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        drawBuildings();
+        drawExplosions();
+        drawGorilla(playerPos, "#2ecc71", true);
+        drawGorilla(pcPos, "#e74c3c", false);
+
+        if (boomerang) {
+            boomerang.x += boomerang.vx;
+            boomerang.y += boomerang.vy;
+            boomerang.vy += GRAVITY;
+            boomerang.rotation += 0.2;
+
+            ctx.save();
+            ctx.translate(boomerang.x, boomerang.y);
+            ctx.rotate(boomerang.rotation);
+            ctx.strokeStyle = "#fff";
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(0, 0, 10, 0, Math.PI);
+            ctx.stroke();
+            ctx.restore();
+
+            checkCollision();
+        }
+
+        requestAnimationFrame(gameLoop);
+    }
+
+    throwBtn.addEventListener('click', () => {
+        const angle = parseFloat(angleInput.value);
+        const power = parseFloat(powerInput.value);
+        if (angle >= 0 && angle <= 90 && power > 0) {
+            fireBoomerang(angle, power);
+        }
+    });
+
+    // Start
+    window.onload = initGame;
+</script>
+</body>
+</html>

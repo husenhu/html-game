@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Game Lompat Balok</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            overflow-x: hidden;
+        }
+        
+        .game-canvas {
+            background: linear-gradient(to bottom, #0f3460, #1a1a2e);
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        }
+        
+        .player {
+            background: linear-gradient(45deg, #00dbde, #0093E9);
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0, 219, 222, 0.5);
+        }
+        
+        .platform {
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+        }
+        
+        .bomb {
+            background: radial-gradient(circle, #ff2e63, #d4004e);
+            border-radius: 50%;
+            box-shadow: 0 4px 15px rgba(255, 46, 99, 0.6);
+        }
+        
+        .arrow {
+            background: linear-gradient(45deg, #f8b500, #ff9a00);
+            border-radius: 4px;
+        }
+        
+        .level-indicator {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            transition: all 0.3s ease;
+        }
+        
+        .level-indicator.active {
+            transform: scale(1.2);
+            box-shadow: 0 0 10px rgba(0, 219, 222, 0.8);
+        }
+        
+        .pulse {
+            animation: pulse 1.5s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+        
+        .shake {
+            animation: shake 0.5s ease-in-out;
+        }
+        
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+    </style>
+</head>
+<body class="min-h-screen text-gray-100">
+    <div class="container mx-auto px-4 py-6 max-w-7xl">
+        <!-- Header -->
+        <div class="text-center mb-8">
+            <h1 class="text-4xl md:text-5xl font-bold mb-3 bg-gradient-to-r from-cyan-400 to-purple-500 bg-clip-text text-transparent">
+                Game Lompat Balok
+            </h1>
+            <p class="text-lg text-gray-300">Lompat ke balok di atas, hindari rintangan, dan raih skor tertinggi!</p>
+        </div>
+        
+        <div class="flex flex-col lg:flex-row gap-6">
+            <!-- Game Canvas Area -->
+            <div class="lg:w-2/3">
+                <div class="relative bg-gray-900 rounded-xl p-4 shadow-2xl">
+                    <div class="flex justify-between items-center mb-4">
+                        <div class="flex items-center space-x-4">
+                            <div class="bg-gray-800 px-4 py-2 rounded-lg">
+                                <div class="text-sm text-gray-400">LEVEL</div>
+                                <div id="level" class="text-2xl font-bold text-cyan-400">1</div>
+                            </div>
+                            <div class="bg-gray-800 px-4 py-2 rounded-lg">
+                                <div class="text-sm text-gray-400">SCORE</div>
+                                <div id="score" class="text-2xl font-bold text-yellow-400">0</div>
+                            </div>
+                            <div class="bg-gray-800 px-4 py-2 rounded-lg">
+                                <div class="text-sm text-gray-400">NYAWA</div>
+                                <div id="lives" class="text-2xl font-bold text-red-400">3</div>
+                            </div>
+                            <div class="bg-gray-800 px-4 py-2 rounded-lg">
+                                <div class="text-sm text-gray-400">WAKTU</div>
+                                <div id="timer" class="text-2xl font-bold text-white">60</div>
+                            </div>
+                        </div>
+                        
+                        <div class="flex space-x-3">
+                            <button id="start-btn" class="px-5 py-2.5 bg-gradient-to-r from-green-500 to-emerald-600 text-white font-semibold rounded-lg hover:opacity-90 transition-all">
+                                Mulai Game
+                            </button>
+                            <button id="pause-btn" class="px-5 py-2.5 bg-gradient-to-r from-blue-500 to-cyan-600 text-white font-semibold rounded-lg hover:opacity-90 transition-all">
+                                Jeda
+                            </button>
+                            <button id="restart-btn" class="px-5 py-2.5 bg-gradient-to-r from-purple-500 to-pink-600 text-white font-semibold rounded-lg hover:opacity-90 transition-all">
+                Restart
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Level Indicator -->
+                    <div class="mb-4">
+                        <div class="text-gray-300 mb-2">Tingkat Kesulitan:</div>
+                        <div class="flex space-x-3">
+                            <div class="level-indicator bg-gradient-to-r from-green-500 to-emerald-600 active" data-level="1"></div>
+                            <div class="level-indicator bg-gradient-to-r from-yellow-500 to-amber-600" data-level="2"></div>
+                            <div class="level-indicator bg-gradient-to-r from-orange-500 to-red-600" data-level="3"></div>
+                            <div class="level-indicator bg-gradient-to-r from-red-500 to-pink-600" data-level="4"></div>
+                            <div class="level-indicator bg-gradient-to-r from-purple-500 to-indigo-600" data-level="5"></div>
+                        </div>
+                    </div>
+                    
+                    <!-- Game Canvas -->
+                    <div class="relative">
+                        <canvas id="game-canvas" class="game-canvas w-full h-[600px]"></canvas>
+                        
+                        <!-- Game Over Overlay -->
+                        <div id="game-over" class="absolute inset-0 bg-black bg-opacity-90 flex flex-col items-center justify-center rounded-xl hidden">
+                            <h2 class="text-5xl font-bold text-red-500 mb-4">GAME OVER</h2>
+                            <p id="final-score" class="text-2xl text-gray-300 mb-2">Skor Akhir: <span class="text-yellow-400">0</span></p>
+                            <p id="final-level" class="text-xl text-gray-300 mb-6">Level Tertinggi: <span class="text-cyan-400">1</span></p>
+                            <button id="game-over-restart" class="px-8 py-3 bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-bold text-xl rounded-lg hover:opacity-90 transition-all pulse">
+                                Main Lagi
+                            </button>
+                        </div>
+                        
+                        <!-- Start Overlay -->
+                        <div id="start-overlay" class="absolute inset-0 bg-black bg-opacity-80 flex flex-col items-center justify-center rounded-xl">
+                            <h2 class="text-4xl font-bold text-cyan-400 mb-6">Game Lompat Balok</h2>
+                            <div class="text-center mb-8">
+                                <p class="text-xl text-gray-300 mb-2">Gunakan <span class="font-bold text-yellow-400">PANAH ATAS</span> untuk melompat</p>
+                                <p class="text-xl text-gray-300 mb-4">Gunakan <span class="font-bold text-yellow-400">PANAH KIRI & KANAN</span> untuk bergerak</p>
+                                <p class="text-lg text-gray-400">Hindari bom dan panah, naiki balok setinggi mungkin!</p>
+                            </div>
+                            <button id="start-overlay-btn" class="px-8 py-3 bg-gradient-to-r from-green-500 to-emerald-600 text-white font-bold text-xl rounded-lg hover:opacity-90 transition-all pulse">
+                                MULAI PERMAINAN
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Controls Info -->
+                    <div class="mt-4 text-center text-gray-400">
+                        <p>Gunakan <kbd class="px-2 py-1 bg-gray-800 rounded text-yellow-400">←</kbd> <kbd class="px-2 py-1 bg-gray-800 rounded text-yellow-400">→</kbd> untuk bergerak dan <kbd class="px-2 py-1 bg-gray-800 rounded text-yellow-400">↑</kbd> untuk melompat</p>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Sidebar Info -->
+            <div class="lg:w-1/3">
+                <div class="bg-gray-900 rounded-xl p-6 shadow-2xl h-full">
+                    <h3 class="text-2xl font-bold mb-6 text-cyan-400 border-b border-gray-800 pb-3">Cara Bermain</h3>
+                    
+                    <div class="space-y-6">
+                        <div>
+                            <h4 class="text-lg font-semibold text-yellow-400 mb-2">📋 Kontrol</h4>
+                            <ul class="space-y-2 text-gray-300">
+                                <li class="flex items-center">
+                                    <span class="inline-block w-6 h-6 bg-gray-800 rounded mr-2 text-center">↑</span>
+                                    <span>Tombol Panah Atas - Melompat</span>
+                                </li>
+                                <li class="flex items-center">
+                                    <span class="inline-block w-6 h-6 bg-gray-800 rounded mr-2 text-center">←</span>
+                                    <span>Tombol Panah Kiri - Bergerak ke kiri</span>
+                                </li>
+                                <li class="flex items-center">
+                                    <span class="inline-block w-6 h-6 bg-gray-800 rounded mr-2 text-center">→</span>
+                                    <span>Tombol Panah Kanan - Bergerak ke kanan</span>
+                                </li>
+                                <li class="flex items-center">
+                                    <span class="inline-block w-6 h-6 bg-gray-800 rounded mr-2 text-center">P</span>
+                                    <span>Tombol P - Jeda/Lanjut permainan</span>
+                                </li>
+                            </ul>
+                        </div>
+                        
+                        <div>
+                            <h4 class="text-lg font-semibold text-yellow-400 mb-2">🎯 Tujuan</h4>
+                            <ul class="space-y-2 text-gray-300">
+                                <li>• Lompat ke balok di atas untuk mendapatkan poin</li>
+                                <li>• Hindari jatuh dari layar (game over)</li>
+                                <li>• Hindari bom dan panah yang mengurangi nyawa</li>
+                                <li>• Capai level tertinggi untuk skor maksimal</li>
+                            </ul>
+                        </div>
+                        
+                        <div>
+                            <h4 class="text-lg font-semibold text-yellow-400 mb-2">🏆 Sistem Poin</h4>
+                            <ul class="space-y-2 text-gray-300">
+                                <li class="flex justify-between">
+                                    <span>Berhasil naik balok:</span>
+                                    <span class="text-green-400 font-bold">+10 poin</span>
+                                </li>
+                                <li class="flex justify-between">
+                                    <span>Naik level:</span>
+                                    <span class="text-cyan-400 font-bold">Bonus kesulitan</span>
+                                </li>
+                            </ul>
+                        </div>
+                        
+                        <div>
+                            <h4 class="text-lg font-semibold text-yellow-400 mb-2">⚡ Level & Rintangan</h4>
+                            <div class="space-y-3">
+                                <div class="bg-gray-800 p-3 rounded-lg">
+                                    <div class="flex items-center mb-1">
+                                        <div class="w-4 h-4 rounded-full bg-green-500 mr-2"></div>
+                                        <span class="font-medium">Level 1</span>
+                                    </div>
+                                    <p class="text-sm text-gray-400">Hanya platform, kecepatan normal</p>
+                                </div>
+                                <div class="bg-gray-800 p-3 rounded-lg">
+                                    <div class="flex items-center mb-1">
+                                        <div class="w-4 h-4 rounded-full bg-yellow-500 mr-2"></div>
+                                        <span class="font-medium">Level 2</span>
+                                    </div>
+                                    <p class="text-sm text-gray-400">Mulai ada bom yang jatuh</p>
+                                </div>
+                                <div class="bg-gray-800 p-3 rounded-lg">
+                                    <div class="flex items-center mb-1">
+                                        <div class="w-4 h-4 rounded-full bg-red-500 mr-2"></div>
+                                        <span class="font-medium">Level 3+</span>
+                                    </div>
+                                    <p class="text-sm text-gray-400">Bom + panah dari samping</p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="pt-4 border-t border-gray-800">
+                            <h4 class="text-lg font-semibold text-yellow-400 mb-2">🎮 Tips Bermain</h4>
+                            <ul class="space-y-2 text-sm text-gray-400">
+                                <li>• Timing lompatan sangat penting</li>
+                                <li>• Perhatikan posisi platform berikutnya</li>
+                                <li>• Level tinggi membutuhkan prediksi rintangan</li>
+                                <li>• Kamu punya 3 nyawa, gunakan dengan bijak</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Footer -->
+        <div class="mt-8 text-center text-gray-500 text-sm">
+            <p>Game Lompat Balok | Dibuat dengan HTML5 Canvas & JavaScript</p>
+        </div>
+    </div>
+
+    <script>
+        // Inisialisasi game
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Set ukuran canvas
+        canvas.width = canvas.offsetWidth;
+        canvas.height = canvas.offsetHeight;
+        
+        // Update canvas saat resize window
+        window.addEventListener('resize', () => {
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+        });
+        
+        // Element UI
+        const scoreElement = document.getElementById('score');
+        const levelElement = document.getElementById('level');
+        const livesElement = document.getElementById('lives');
+        const startBtn = document.getElementById('start-btn');
+        const restartBtn = document.getElementById('restart-btn');
+        const pauseBtn = document.getElementById('pause-btn');
+        const startOverlayBtn = document.getElementById('start-overlay-btn');
+        const startOverlay = document.getElementById('start-overlay');
+        const gameOverScreen = document.getElementById('game-over');
+        const finalScoreElement = document.getElementById('final-score');
+        const finalLevelElement = document.getElementById('final-level');
+        const gameOverRestartBtn = document.getElementById('game-over-restart');
+        const levelIndicators = document.querySelectorAll('.level-indicator');
+        const timerElement = document.getElementById('timer');
+
+        // Variabel game
+        let game = {
+            running: false,
+            paused: false,
+            score: 0,
+            level: 1,
+            lives: 3,
+            gameOver: false,
+            gravity: 0.6,
+            cameraY: 0,
+            maxCameraY: 0,
+            jumpKeyPressed: false,
+            levelTime: 60, // Waktu per level dalam detik
+            timerId: null    // ID untuk setInterval
+        };
+
+        // Karakter pemain
+        let player = {
+            x: canvas.width / 2 - 25,
+            y: canvas.height / 2,
+            width: 50,
+            height: 70,
+            velocityX: 0,
+            velocityY: 0,
+            jumping: false,
+            color: '#00dbde'
+        };
+
+        // Status tombol
+        let keys = {
+            right: false,
+            left: false
+        };
+
+        // Platform/balok
+        let platforms = [];
+        // Bom
+        let bombs = [];
+        // Panah
+        let arrows = [];
+
+        // Level settings
+        const levelSettings = {
+            1: { 
+                platformSpeed: 2, 
+                bombChance: 0, 
+                arrowChance: 0, 
+                platformGap: 200,
+                platformWidthMin: 100,
+                platformWidthMax: 180
+            },
+            2: { 
+                platformSpeed: 2.8, 
+                bombChance: 0.004, 
+                arrowChance: 0, 
+                platformGap: 190,
+                platformWidthMin: 90,
+                platformWidthMax: 170
+            },
+            3: { 
+                platformSpeed: 3.5, 
+                bombChance: 0.008, 
+                arrowChance: 0.004, 
+                platformGap: 180,
+                platformWidthMin: 80,
+                platformWidthMax: 160
+            },
+            4: { 
+                platformSpeed: 4.2, 
+                bombChance: 0.012, 
+                arrowChance: 0.006, 
+                platformGap: 170,
+                platformWidthMin: 70,
+                platformWidthMax: 150
+            },
+            5: { 
+                platformSpeed: 5, 
+                bombChance: 0.016, 
+                arrowChance: 0.008, 
+                platformGap: 160,
+                platformWidthMin: 60,
+                platformWidthMax: 140
+            }
+        };
+
+        // Inisialisasi platform awal
+        function initPlatforms() {
+            platforms = [];
+            // Platform awal di tengah
+            platforms.push({
+                x: canvas.width / 2 - 80,
+                y: canvas.height / 2 + 40,
+                width: 160,
+                height: 25,
+                color: '#4ecca3',
+                landed: false
+            });
+            
+            // Tambahkan beberapa platform di atas
+            for (let i = 0; i < 7; i++) {
+                addRandomPlatform();
+            }
+        }
+
+        // Tambah platform secara acak
+        function addRandomPlatform() {
+            const lastPlatform = platforms[platforms.length - 1];
+            const settings = levelSettings[game.level];
+            
+            // Tentukan posisi x secara acak (tidak sejajar)
+            const minX = 60;
+            const maxX = canvas.width - settings.platformWidthMax - 60;
+            const x = Math.random() * (maxX - minX) + minX;
+            
+            // Tentukan posisi y (lebih tinggi dari platform terakhir)
+            const y = lastPlatform.y - settings.platformGap + (Math.random() * 40 - 20);
+            
+            // Tentukan lebar platform
+            const width = settings.platformWidthMin + Math.random() * (settings.platformWidthMax - settings.platformWidthMin);
+            
+            platforms.push({
+                x: x,
+                y: y,
+                width: width,
+                height: 25,
+                color: getRandomPlatformColor(),
+                landed: false
+            });
+        }
+
+        // Warna platform acak
+        function getRandomPlatformColor() {
+            const colors = ['#4ecca3', '#32e0c4', '#f8b500', '#ff7b54', '#8ac6d1'];
+            return colors[Math.floor(Math.random() * colors.length)];
+        }
+
+        // Tambah bom
+        function addBomb() {
+            const x = Math.random() * (canvas.width - 40);
+            bombs.push({
+                x: x,
+                y: -40 - game.cameraY,
+                width: 40,
+                height: 40,
+                speed: 3 + game.level * 0.5,
+                color: '#ff2e63'
+            });
+        }
+
+        // Tambah panah
+        function addArrow() {
+            // Tentukan dari kiri atau kanan
+            const fromLeft = Math.random() > 0.5;
+            const x = fromLeft ? -50 : canvas.width;
+            const y = Math.random() * canvas.height / 2 + 100 - game.cameraY;
+            
+            arrows.push({
+                x: x,
+                y: y,
+                width: 50,
+                height: 15,
+                speed: 6 + game.level * 0.5,
+                direction: fromLeft ? 1 : -1, // 1 = kanan, -1 = kiri
+                color: '#f8b500'
+            });
+        }
+
+        // Update level indicator
+        function updateLevelIndicator() {
+            levelIndicators.forEach(dot => {
+                const dotLevel = parseInt(dot.getAttribute('data-level'));
+                if (dotLevel <= game.level) {
+                    dot.classList.add('active');
+                } else {
+                    dot.classList.remove('active');
+                }
+            });
+        }
+
+        // Menghentikan timer level
+        function stopLevelTimer() {
+            if (game.timerId) {
+                clearInterval(game.timerId);
+                game.timerId = null;
+            }
+        }
+
+        // Memulai timer level
+        function startLevelTimer() {
+            stopLevelTimer(); // Hentikan timer sebelumnya jika ada
+
+            const tick = () => {
+                if (game.paused || !game.running) return;
+
+                game.levelTime--;
+                timerElement.textContent = game.levelTime;
+
+                if (game.levelTime <= 0) {
+                    // Naik level jika waktu habis
+                    if (game.level < 5) {
+                        game.level++;
+                        levelElement.textContent = game.level;
+                        updateLevelIndicator();
+
+                        // Efek visual untuk perubahan level
+                        levelElement.parentElement.classList.add('shake');
+                        setTimeout(() => {
+                            levelElement.parentElement.classList.remove('shake');
+                        }, 500);
+                    }
+                    // Reset waktu untuk level baru
+                    game.levelTime = 60;
+                    timerElement.textContent = game.levelTime;
+                }
+            };
+
+            game.timerId = setInterval(tick, 1000);
+        }
+
+        // Lompat karakter
+        function jump() {
+            if (!player.jumping && game.running && !game.paused) {
+                player.velocityY = -18;
+                player.jumping = true;
+                
+                // Efek visual lompat
+                player.color = '#fc00ff';
+                setTimeout(() => {
+                    player.color = '#00dbde';
+                }, 150);
+            }
+        }
+
+        // Update posisi karakter
+        function updatePlayer() {
+            // Kontrol pergerakan horizontal
+            if (keys.right) {
+                player.velocityX = 5;
+            } else if (keys.left) {
+                player.velocityX = -5;
+            } else {
+                player.velocityX *= 0.9; // Efek gesekan
+            }
+            
+            // Update posisi horizontal
+            player.x += player.velocityX;
+
+            // Gravitasi
+            player.velocityY += game.gravity;
+            player.y += player.velocityY;
+            
+            // Cek tabrakan dengan platform
+            for (let platform of platforms) {
+                if (
+                    player.x + 10 < platform.x + platform.width - 10 &&
+                    player.x + player.width - 10 > platform.x + 10 &&
+                    player.y + player.height > platform.y &&
+                    player.y + player.height < platform.y + 30 &&
+                    player.velocityY > 0
+                ) {
+                    player.jumping = false;
+                    player.y = platform.y - player.height;
+                    player.velocityY = 0;
+                    
+                    // Jika platform ini belum diinjak, tambah skor
+                    if (!platform.landed) {
+                        game.score += 10;
+                        scoreElement.textContent = game.score;
+                        platform.landed = true; // Tandai sudah diinjak
+                    }
+                    break;
+                }
+            }
+            
+            // Batas horizontal
+            if (player.x < 20) player.x = 20;
+            if (player.x + player.width > canvas.width - 20) player.x = canvas.width - player.width - 20;
+            
+            // Update kamera (bergerak ke atas)
+            if (player.y < game.cameraY + canvas.height * 0.4) {
+                game.cameraY = player.y - canvas.height * 0.4;
+            }
+            
+            // Game over jika karakter jatuh dari layar
+            if (player.y - game.cameraY > canvas.height + 100) {
+                game.lives--;
+                livesElement.textContent = game.lives;
+                
+                // Efek visual kehilangan nyawa
+                livesElement.parentElement.classList.add('shake');
+                setTimeout(() => {
+                    livesElement.parentElement.classList.remove('shake');
+                }, 500);
+                
+                if (game.lives <= 0) {
+                    endGame();
+                } else {
+                    // Reset posisi karakter
+                    player.y = game.cameraY + canvas.height * 0.6;
+                    player.velocityY = 0;
+                }
+            }
+            
+            // Simpan max camera untuk skor
+            if (game.cameraY < game.maxCameraY) {
+                game.maxCameraY = game.cameraY;
+            }
+        }
+
+        // Update platform
+        function updatePlatforms() {
+            const settings = levelSettings[game.level];
+            
+            // Hapus platform yang sudah jauh di bawah layar
+            platforms = platforms.filter(platform => platform.y - game.cameraY < canvas.height + 200);
+            
+            // Tambah platform baru jika diperlukan
+            while (platforms.length < 12) {
+                addRandomPlatform();
+            }
+            
+            // Gerakkan platform ke bawah (efek kamera bergerak ke atas)
+            for (let platform of platforms) {
+                platform.y += settings.platformSpeed;
+            }
+        }
+
+        // Update bom
+        function updateBombs() {
+            const settings = levelSettings[game.level];
+            
+            // Tambah bom baru berdasarkan kemungkinan
+            if (Math.random() < settings.bombChance) {
+                addBomb();
+            }
+            
+            // Update posisi bom
+            for (let i = bombs.length - 1; i >= 0; i--) {
+                bombs[i].y += bombs[i].speed;
+                
+                // Cek tabrakan dengan karakter
+                if (
+                    player.x < bombs[i].x + bombs[i].width &&
+                    player.x + player.width > bombs[i].x &&
+                    player.y < bombs[i].y + bombs[i].height &&
+                    player.y + player.height > bombs[i].y
+                ) {
+                    // Hilangkan bom dan kurangi nyawa
+                    bombs.splice(i, 1);
+                    game.lives--;
+                    livesElement.textContent = game.lives;
+                    
+                    // Efek visual
+                    livesElement.parentElement.classList.add('shake');
+                    setTimeout(() => {
+                        livesElement.parentElement.classList.remove('shake');
+                    }, 500);
+                    
+                    if (game.lives <= 0) {
+                        endGame();
+                    }
+                    continue;
+                }
+                
+                // Hapus bom yang sudah di bawah layar
+                if (bombs[i].y - game.cameraY > canvas.height + 100) {
+                    bombs.splice(i, 1);
+                }
+            }
+        }
+
+        // Update panah
+        function updateArrows() {
+            const settings = levelSettings[game.level];
+            
+            // Tambah panah baru berdasarkan kemungkinan
+            if (game.level >= 3 && Math.random() < settings.arrowChance) {
+                addArrow();
+            }
+            
+            // Update posisi panah
+            for (let i = arrows.length - 1; i >= 0; i--) {
+                arrows[i].x += arrows[i].speed * arrows[i].direction;
+                
+                // Cek tabrakan dengan karakter
+                if (
+                    player.x < arrows[i].x + arrows[i].width &&
+                    player.x + player.width > arrows[i].x &&
+                    player.y < arrows[i].y + arrows[i].height &&
+                    player.y + player.height > arrows[i].y
+                ) {
+                    // Hilangkan panah dan kurangi nyawa
+                    arrows.splice(i, 1);
+                    game.lives--;
+                    livesElement.textContent = game.lives;
+                    
+                    // Efek visual
+                    livesElement.parentElement.classList.add('shake');
+                    setTimeout(() => {
+                        livesElement.parentElement.classList.remove('shake');
+                    }, 500);
+                    
+                    if (game.lives <= 0) {
+                        endGame();
+                    }
+                    continue;
+                }
+                
+                // Hapus panah yang sudah keluar layar
+                if (arrows[i].x < -100 || arrows[i].x > canvas.width + 100) {
+                    arrows.splice(i, 1);
+                }
+            }
+        }
+
+        // Gambar karakter
+        function drawPlayer() {
+            // Gambar karakter (dengan efek 3D)
+            ctx.save();
+            ctx.fillStyle = player.color;
+            ctx.shadowColor = player.color;
+            ctx.shadowBlur = 15;
+            ctx.beginPath();
+            ctx.roundRect(player.x, player.y - game.cameraY, player.width, player.height, 8);
+            ctx.fill();
+            ctx.restore();
+            
+            // Mata karakter
+            ctx.fillStyle = 'white';
+            ctx.fillRect(player.x + 12, player.y - game.cameraY + 18, 12, 12);
+            ctx.fillRect(player.x + player.width - 24, player.y - game.cameraY + 18, 12, 12);
+            
+            // Pupil
+            ctx.fillStyle = '#222';
+            ctx.fillRect(player.x + 16, player.y - game.cameraY + 22, 6, 6);
+            ctx.fillRect(player.x + player.width - 20, player.y - game.cameraY + 22, 6, 6);
+            
+            // Senyum karakter
+            ctx.beginPath();
+            ctx.strokeStyle = '#222';
+            ctx.lineWidth = 3;
+            ctx.arc(player.x + player.width/2, player.y - game.cameraY + 45, 15, 0.2, Math.PI - 0.2);
+            ctx.stroke();
+        }
+
+        // Gambar platform
+        function drawPlatforms() {
+            for (let platform of platforms) {
+                // Platform utama
+                ctx.fillStyle = platform.color;
+                ctx.beginPath();
+                ctx.roundRect(platform.x, platform.y - game.cameraY, platform.width, platform.height, 10);
+                ctx.fill();
+                
+                // Efek 3D pada platform
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+                ctx.fillRect(platform.x, platform.y - game.cameraY, platform.width, 8);
+                
+                // Highlight
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+                ctx.fillRect(platform.x, platform.y - game.cameraY + 8, platform.width, 4);
+            }
+        }
+
+        // Gambar bom
+        function drawBombs() {
+            for (let bomb of bombs) {
+                // Badan bom
+                ctx.fillStyle = bomb.color;
+                ctx.beginPath();
+                ctx.arc(bomb.x + bomb.width/2, bomb.y - game.cameraY + bomb.height/2, bomb.width/2, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Sumbu bom
+                ctx.fillStyle = '#333';
+                ctx.fillRect(bomb.x + bomb.width/2 - 3, bomb.y - game.cameraY - 5, 6, 15);
+                
+                // Api pada sumbu
+                ctx.fillStyle = '#ff9a00';
+                ctx.beginPath();
+                ctx.arc(bomb.x + bomb.width/2, bomb.y - game.cameraY - 8, 8, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        // Gambar panah
+        function drawArrows() {
+            for (let arrow of arrows) {
+                // Badan panah
+                ctx.fillStyle = arrow.color;
+                ctx.beginPath();
+                ctx.roundRect(arrow.x, arrow.y - game.cameraY, arrow.width, arrow.height, 4);
+                ctx.fill();
+                
+                // Mata panah
+                ctx.fillStyle = arrow.color;
+                ctx.beginPath();
+                if (arrow.direction > 0) {
+                    // Panah ke kanan
+                    ctx.moveTo(arrow.x + arrow.width, arrow.y - game.cameraY + arrow.height/2);
+                    ctx.lineTo(arrow.x + arrow.width + 15, arrow.y - game.cameraY);
+                    ctx.lineTo(arrow.x + arrow.width + 15, arrow.y - game.cameraY + arrow.height);
+                } else {
+                    // Panah ke kiri
+                    ctx.moveTo(arrow.x, arrow.y - game.cameraY + arrow.height/2);
+                    ctx.lineTo(arrow.x - 15, arrow.y - game.cameraY);
+                    ctx.lineTo(arrow.x - 15, arrow.y - game.cameraY + arrow.height);
+                }
+                ctx.closePath();
+                ctx.fill();
+            }
+        }
+
+        // Gambar semua elemen
+        function draw() {
+            // Hapus canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Gambar latar belakang gradien
+            const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            gradient.addColorStop(0, '#0f3460');
+            gradient.addColorStop(0.5, '#1a1a2e');
+            gradient.addColorStop(1, '#0c0c1a');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Gambar bintang-bintang
+            drawStars();
+            
+            // Gambar elemen game
+            drawPlatforms();
+            drawBombs();
+            drawArrows();
+            drawPlayer();
+        }
+
+        // Gambar bintang di latar belakang
+        function drawStars() {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+            for (let i = 0; i < 50; i++) {
+                const x = (i * 37) % canvas.width;
+                const y = (i * 19 + game.cameraY * 0.1) % canvas.height;
+                const size = (i % 3) + 1;
+                ctx.fillRect(x, y, size, size);
+            }
+        }
+
+        // Game loop
+        function gameLoop() {
+            if (!game.running || game.paused || game.gameOver) return;
+            
+            updatePlayer();
+            updatePlatforms();
+            updateBombs();
+            updateArrows();
+            draw();
+            
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Mulai game
+        function startGame() {
+            if (game.running) return;
+            
+            game.running = true;
+            game.paused = false;
+            game.gameOver = false;
+            
+            // Reset game state
+            game.score = 0;
+            game.level = 1;
+            game.lives = 3;
+            game.cameraY = 0;
+            game.maxCameraY = 0;
+            game.levelTime = 60; // Reset waktu
+            
+            scoreElement.textContent = game.score;
+            levelElement.textContent = game.level;
+            livesElement.textContent = game.lives;
+            timerElement.textContent = game.levelTime;
+            
+            // Reset player
+            player.x = canvas.width / 2 - 25;
+            player.y = canvas.height / 2;
+            player.velocityY = 0;
+            player.jumping = false;
+            player.color = '#00dbde';
+            
+            // Reset objek game
+            bombs = [];
+            arrows = [];
+            initPlatforms();
+            
+            // Update UI
+            updateLevelIndicator();
+            startOverlay.style.display = 'none';
+            gameOverScreen.style.display = 'none';
+            startBtn.disabled = true;
+            pauseBtn.textContent = 'Jeda';
+            
+            // Mulai game loop & timer
+            startLevelTimer();
+            gameLoop();
+        }
+
+        // Jeda/lanjut game
+        function togglePause() {
+            if (!game.running || game.gameOver) return;
+            
+            game.paused = !game.paused;
+            pauseBtn.textContent = game.paused ? 'Lanjut' : 'Jeda';
+            
+            if (!game.paused) {
+                gameLoop();
+            }
+        }
+
+        // Akhiri game
+        function endGame() {
+            game.running = false;
+            game.gameOver = true;
+            stopLevelTimer(); // Hentikan timer
+            
+            // Tampilkan layar game over
+            finalScoreElement.textContent = `Skor akhir: ${game.score}`;
+            finalLevelElement.textContent = `Level tertinggi: ${game.level}`;
+            gameOverScreen.style.display = 'flex';
+            
+            startBtn.disabled = false;
+        }
+
+        // Restart game
+        function restartGame() {
+            startOverlay.style.display = 'none';
+            gameOverScreen.style.display = 'none';
+            startGame();
+        }
+
+        // Event listeners untuk tombol
+        startBtn.addEventListener('click', startGame);
+        startOverlayBtn.addEventListener('click', startGame);
+        restartBtn.addEventListener('click', restartGame);
+        gameOverRestartBtn.addEventListener('click', restartGame);
+        pauseBtn.addEventListener('click', togglePause);
+
+        // Kontrol keyboard
+        document.addEventListener('keydown', (e) => {
+            // Cegah scroll halaman dengan panah
+            if (e.key.startsWith('Arrow')) {
+                e.preventDefault();
+            }
+
+            if (game.running && !game.paused) {
+                if (e.key === 'ArrowUp' && !e.repeat) { // Hanya trigger saat pertama kali ditekan
+                    jump();
+                } else if (e.key === 'ArrowLeft') {
+                    keys.left = true;
+                } else if (e.key === 'ArrowRight') {
+                    keys.right = true;
+                }
+            }
+
+            // Tombol P untuk jeda
+            if (e.key === 'p' || e.key === 'P') {
+                togglePause();
+            }
+            
+            // Tombol Enter untuk restart dari game over
+            if ((e.key === 'Enter' || e.key === ' ') && game.gameOver) {
+                restartGame();
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            if (e.key === 'ArrowLeft') {
+                keys.left = false;
+            } else if (e.key === 'ArrowRight') {
+                keys.right = false;
+            }
+        });
+
+        // Inisialisasi awal
+        initPlatforms();
+        draw();
+        
+        // RoundRect polyfill untuk browser lama
+        if (!CanvasRenderingContext2D.prototype.roundRect) {
+            CanvasRenderingContext2D.prototype.roundRect = function(x, y, width, height, radius) {
+                if (width < 2 * radius) radius = width / 2;
+                if (height < 2 * radius) radius = height / 2;
+                this.beginPath();
+                this.moveTo(x + radius, y);
+                this.arcTo(x + width, y, x + width, y + height, radius);
+                this.arcTo(x + width, y + height, x, y + height, radius);
+                this.arcTo(x, y + height, x, y, radius);
+                this.arcTo(x, y, x + width, y, radius);
+                this.closePath();
+                return this;
+            }
+        }
+    </script>
+</body>
+</html>
